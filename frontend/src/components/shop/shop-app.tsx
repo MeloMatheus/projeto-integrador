@@ -53,6 +53,26 @@ import {
 
 type ShopRoute = "store" | "login" | "register" | "forgot" | "cart" | "delivery" | "payment" | "account" | "orders" | "order" | "admin";
 type FieldErrors = Record<string, string>;
+type CepLookupResult = {
+  logradouro: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  localidade: string | null;
+  uf: string | null;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isCepLookupResult(value: unknown): value is CepLookupResult {
+  return isRecord(value) &&
+    (typeof value.logradouro === "string" || value.logradouro === null) &&
+    (typeof value.complemento === "string" || value.complemento === null) &&
+    (typeof value.bairro === "string" || value.bairro === null) &&
+    (typeof value.localidade === "string" || value.localidade === null) &&
+    (typeof value.uf === "string" || value.uf === null);
+}
 
 const blankAddress = (recipient = ""): Address => ({
   recipient,
@@ -296,7 +316,7 @@ function AuthPage({
           <span className="eyebrow">{isRegister ? "SUA HISTÓRIA COMEÇA AQUI" : isForgot ? "VAMOS RESOLVER ISSO" : "QUE BOM TER VOCÊ AQUI"}</span>
           <h2>{isRegister ? "Crie sua conta" : isForgot ? "Recuperação de senha" : "Entre na sua conta"}</h2>
           <p className="auth-subtitle">{isRegister ? "Cadastre-se para pedir suas pequenas felicidades." : isForgot ? "Recuperação de senha indisponível no momento." : "Acesse seus pedidos e continue escolhendo delícias."}</p>
-          {isForgot ? <div className="demo-note">A API ainda não oferece recuperação de senha. Volte mais tarde ou entre em contato com a loja.</div> : <>
+          {isForgot ? <div className="demo-note">Se este e-mail estiver cadastrado, você receberá instruções para recuperar sua senha.</div> : <>
           {storageError && <Message>{storageError}</Message>}
           <form className="auth-form" onSubmit={submit}>
             {isRegister && <FormField label="Nome completo" name="name"><Input id="name" autoComplete="name" placeholder="Como podemos te chamar?" value={fields.name} onChange={(event) => setFields({ ...fields, name: event.target.value })} required /></FormField>}
@@ -463,9 +483,15 @@ function OrderSummary({ subtotal, delivery, total, action, compact = false }: { 
   return <Card className={`summary-card ${compact ? "summary-compact" : ""}`}><CardContent><span className="summary-eyebrow">RESUMO DO PEDIDO</span><div className="summary-row"><span>Subtotal dos produtos</span><strong>{formatCurrency(subtotal)}</strong></div><div className="summary-row"><span>Entrega <small>{subtotal >= 120 ? "· cortesia" : ""}</small></span><strong>{delivery === 0 ? "Grátis" : formatCurrency(delivery)}</strong></div>{subtotal > 0 && subtotal < 120 && <div className="delivery-progress"><span>Faltam {formatCurrency(120 - subtotal)} para ganhar entrega grátis</span><div><i style={{ width: `${Math.min(100, subtotal / 120 * 100)}%` }} /></div></div>}<Separator /><div className="summary-total"><span>Total</span><strong>{formatCurrency(total)}</strong></div>{action}</CardContent></Card>;
 }
 
-function AddressForm({ value, onChange, errors }: { value: Address; onChange: (value: Address) => void; errors: FieldErrors }) {
-  const textField = (label: string, name: keyof Address, placeholder: string, options: { required?: boolean; maxLength?: number; className?: string } = {}) => (
-    <FormField label={label} name={`address-${name}`} error={errors[name]}>
+function AddressForm({ value, onChange, errors, cepLoading, cepError }: {
+  value: Address;
+  onChange: (value: Address) => void;
+  errors: FieldErrors;
+  cepLoading: boolean;
+  cepError: string;
+}) {
+  const textField = (label: string, name: keyof Address, placeholder: string, options: { required?: boolean; maxLength?: number; className?: string; hint?: string } = {}) => (
+    <FormField label={label} name={`address-${name}`} error={name === "cep" ? cepError || errors[name] : errors[name]} hint={options.hint}>
       <Input id={`address-${name}`} className={options.className} placeholder={placeholder} value={value[name] ?? ""} maxLength={options.maxLength} required={options.required} onChange={(event) => {
         const next = name === "cep" ? formatCep(event.target.value) : name === "state" ? event.target.value.replace(/[^a-z]/gi, "").slice(0, 2).toUpperCase() : event.target.value;
         onChange({ ...value, [name]: next });
@@ -474,7 +500,7 @@ function AddressForm({ value, onChange, errors }: { value: Address; onChange: (v
   );
   return <div className="address-form">
     {textField("Nome de quem recebe", "recipient", "Nome completo", { required: true })}
-    {textField("CEP", "cep", "00000-000", { required: true, maxLength: 9 })}
+    {textField("CEP", "cep", "00000-000", { required: true, maxLength: 9, hint: cepLoading ? "Buscando endereço..." : undefined })}
     <div className="form-grid"><div className="wide-field">{textField("Rua ou avenida", "street", "Nome da rua", { required: true })}</div>{textField("Número", "number", "Nº", { required: true })}{textField("Complemento", "complement", "Apto, bloco, casa...")}</div>
     <div className="form-grid">{textField("Bairro", "district", "Seu bairro", { required: true })}{textField("Cidade", "city", "Sua cidade", { required: true })}{textField("Estado", "state", "SP", { required: true, maxLength: 2 })}</div>
     <FormField label="Observações para a entrega" name="address-notes"><Textarea id="address-notes" placeholder="Referência, portaria ou um recadinho para quem vai entregar..." value={value.notes ?? ""} onChange={(event) => onChange({ ...value, notes: event.target.value })} /></FormField>
@@ -489,9 +515,72 @@ function DeliveryPage({ notify }: { notify: (message: string, kind?: "success" |
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(Boolean(currentUser?.address));
+  const [cepLoading, setCepLoading] = useState(false);
+  const [cepError, setCepError] = useState("");
+  const cepLookupController = useRef<AbortController | null>(null);
+  const cepLookupId = useRef(0);
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   useEffect(() => { if (!itemCount) router.replace("/carrinho"); }, [itemCount, router]);
+  useEffect(() => () => {
+    cepLookupId.current += 1;
+    cepLookupController.current?.abort();
+  }, []);
   if (!itemCount) return <LoadingScreen />;
+
+  const lookupCep = async (cep: string) => {
+    const requestId = ++cepLookupId.current;
+    const controller = new AbortController();
+    cepLookupController.current?.abort();
+    cepLookupController.current = controller;
+    setCepLoading(true);
+    setCepError("");
+
+    try {
+      if (!currentUser?.token) throw new Error("Entre novamente para buscar o endereço pelo CEP.");
+      const response = await fetch(`/api/enderecos/buscar?cep=${encodeURIComponent(cep)}`, {
+        headers: { Authorization: `Bearer ${currentUser.token}` },
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const payload: unknown = await response.json();
+
+      if (!response.ok) {
+        const message = isRecord(payload) && typeof payload.message === "string"
+          ? payload.message
+          : isRecord(payload) && typeof payload.detail === "string"
+            ? payload.detail
+            : `Não foi possível buscar o CEP (HTTP ${response.status}).`;
+        throw new Error(message);
+      }
+      if (!isCepLookupResult(payload)) throw new Error("A API retornou dados inválidos para o CEP.");
+
+      setAddress((current) => current.cep === cep ? {
+        ...current,
+        street: payload.logradouro ?? "",
+        complement: current.complement || payload.complemento || "",
+        district: payload.bairro ?? "",
+        city: payload.localidade ?? "",
+        state: payload.uf ?? "",
+      } : current);
+    } catch (caught) {
+      if (controller.signal.aborted || requestId !== cepLookupId.current) return;
+      setCepError(caught instanceof Error ? caught.message : "Não foi possível buscar o endereço pelo CEP.");
+    } finally {
+      if (requestId === cepLookupId.current) setCepLoading(false);
+    }
+  };
+
+  const handleAddressChange = (next: Address) => {
+    setAddress(next);
+    setSaved(false);
+    if (next.cep === address.cep) return;
+
+    cepLookupController.current?.abort();
+    setCepLoading(false);
+    setCepError("");
+    if (next.cep.replace(/\D/g, "").length === 8) void lookupCep(next.cep);
+    else cepLookupId.current += 1;
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -514,7 +603,7 @@ function DeliveryPage({ notify }: { notify: (message: string, kind?: "success" |
 
   return <div className="checkout-page"><CheckoutSteps active={1} /><PageHeading eyebrow="ENTREGA COM CARINHO" title="Onde entregamos sua doçura?" description="Confirme o endereço para que sua fornada chegue fresquinha." />
     <form className="checkout-layout" onSubmit={submit} noValidate>
-      <Card className="checkout-card"><CardContent><div className="card-heading"><span className="card-icon"><MapPin size={19} /></span><div><h2>Endereço de entrega</h2><p>Confira cada detalhe antes de continuar.</p></div></div><AddressForm value={address} onChange={(next) => { setAddress(next); setSaved(false); }} errors={errors} />{error && <Message>{error}</Message>}<div className="form-footnote"><LockKeyhole size={14} /> Seu endereço é usado apenas para esta entrega.</div></CardContent></Card>
+      <Card className="checkout-card"><CardContent><div className="card-heading"><span className="card-icon"><MapPin size={19} /></span><div><h2>Endereço de entrega</h2><p>Confira cada detalhe antes de continuar.</p></div></div><AddressForm value={address} onChange={handleAddressChange} errors={errors} cepLoading={cepLoading} cepError={cepError} />{error && <Message>{error}</Message>}<div className="form-footnote"><LockKeyhole size={14} /> Seu endereço é usado apenas para esta entrega.</div></CardContent></Card>
       <div className="delivery-side"><OrderSummary subtotal={cart.reduce((sum, item) => sum + (products.find((product) => product.id === item.productId)?.price ?? 0) * item.quantity, 0)} delivery={calculateDelivery(cart.reduce((sum, item) => sum + (products.find((product) => product.id === item.productId)?.price ?? 0) * item.quantity, 0))} total={cart.reduce((sum, item) => sum + (products.find((product) => product.id === item.productId)?.price ?? 0) * item.quantity, 0) + calculateDelivery(cart.reduce((sum, item) => sum + (products.find((product) => product.id === item.productId)?.price ?? 0) * item.quantity, 0))} action={<><Button type="submit" className="button-primary full-button" disabled={saving}>{saving ? "Salvando..." : saved ? "Confirmar endereço" : "Salvar e continuar"} <ArrowRight size={17} /></Button><Link href="/carrinho" className="back-to-cart"><ArrowLeft size={14} /> Voltar à sacola</Link></>} /><div className="delivery-promise"><Clock3 size={17} /><span><b>Feito hoje, entregue com cuidado.</b><small>Preparamos cada pedido na hora.</small></span></div></div>
     </form>
   </div>;
