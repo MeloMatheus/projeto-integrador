@@ -93,4 +93,11 @@ public class AuthService {
         )).getTokenValue();
         return new AuthResponse(token, "Bearer", UsuarioResponse.from(usuario));
     }
+
+    @Transactional
+    public void redefinirSenha(String email, String novaSenha) {
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        usuarioRepository.findByEmailIgnoreCaseAndAtivoTrue(normalizedEmail)
+                .ifPresent(usuario -> usuario.setPassword(passwordEncoder.encode(novaSenha)));
+    }
 }

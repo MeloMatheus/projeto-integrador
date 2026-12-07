@@ -9,5 +9,9 @@ Este diretório reúne os documentos acadêmicos e técnicos do Doce Miolo. Os r
 - [Protótipos de interface](interface/prototipos.md): telas previstas para cliente e administração.
 - [Modelo de persistência e dicionário de dados](dados/modelo-persistencia.md): modelos de dados e estrutura das tabelas.
 - [Estado da implementação](status.md): funcionalidades implementadas, parciais e planejadas.
+- [Documentação técnica](documentacao-tecnica.md): arquitetura, tecnologias, fluxos principais e execução dos testes para apresentação acadêmica.
+- [Relatório de testes](relatorio-testes.md): resultados das validações automatizadas do backend e frontend.
+- [Laudo de qualidade do backend](laudo-qualidade-backend.md): parecer específico da API, evidências, limites e recomendações.
+- [Laudo de qualidade](laudo-qualidade.md): parecer, critérios avaliados, limites e condições para aprovação.
 
 Os arquivos de imagem usados pelos documentos ficam em [`assets/`](assets/).

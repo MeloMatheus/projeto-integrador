@@ -53,7 +53,7 @@ type ShopContextValue = {
   addToCart: (productId: string, quantity: number) => void;
   setCartQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
-  saveProfile: (name: string, phone: string) => void;
+  saveProfile: (name: string, phone: string) => Promise<void>;
   saveAddress: (address: Address) => Promise<void>;
   createOrder: (payment: PaymentMethod, changeFor: number | null) => Promise<Order>;
   getOrder: (id: string) => Order | undefined;
@@ -552,8 +552,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const login = authenticate;
 
   const resetPassword = useCallback(
-    async () => {
-      throw new Error("A recuperação de senha ainda não está disponível na API.");
+    async (email: string, password: string) => {
+      await backendRequest("/api/auth/reset-password", {
+        method: "POST",
+        body: { email: email.trim().toLowerCase(), senha: password },
+      });
     },
     [],
   );
@@ -616,12 +619,28 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   );
 
   const saveProfile = useCallback(
-    (name: string, phone: string) => {
+    async (name: string, phone: string) => {
       if (!currentUser) throw new Error("Entre na sua conta para editar seus dados.");
+      if (!currentUser.token) throw new Error("Entre novamente para editar seus dados.");
+      const payload = await backendRequest(`/api/usuarios/${encodeURIComponent(currentUser.id)}`, {
+        method: "PUT",
+        token: currentUser.token,
+        body: {
+          name: name.trim(),
+          email: currentUser.email,
+          password: null,
+          telefone: phone.trim(),
+          ativo: true,
+          idPerfil: null,
+        },
+      });
+      if (!isRecord(payload) || typeof payload.nome !== "string" || typeof payload.telefone !== "string") {
+        throw new Error("A API retornou dados inválidos para o perfil.");
+      }
       commit({
         ...data,
         users: data.users.map((user) =>
-          user.id === currentUser.id ? { ...user, name: name.trim(), phone: phone.trim() } : user,
+          user.id === currentUser.id ? { ...user, name: payload.nome, phone: payload.telefone } : user,
         ),
       });
     },

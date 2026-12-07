@@ -2,6 +2,7 @@ package br.com.cupcake.srv.controller;
 
 import br.com.cupcake.srv.request.auth.LoginRequest;
 import br.com.cupcake.srv.request.auth.RegistroRequest;
+import br.com.cupcake.srv.request.auth.ResetSenhaRequest;
 import br.com.cupcake.srv.response.UsuarioResponse;
 import br.com.cupcake.srv.response.auth.AuthResponse;
 import br.com.cupcake.srv.service.AuthService;
@@ -31,5 +32,11 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.autenticar(request.email(), request.senha());
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void redefinirSenha(@Valid @RequestBody ResetSenhaRequest request) {
+        authService.redefinirSenha(request.email(), request.senha());
     }
 }

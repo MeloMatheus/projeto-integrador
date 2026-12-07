@@ -2,6 +2,8 @@
 
 Loja virtual de cupcakes artesanais, criada com Next.js (App Router), TypeScript, Tailwind CSS e componentes shadcn/ui.
 
+Para a visão acadêmica da arquitetura e dos resultados de testes, consulte a [documentação técnica do projeto](../docs/documentacao-tecnica.md).
+
 ## Executar localmente
 
 Requisitos: Node.js 20.9 ou superior e npm.
@@ -14,6 +16,7 @@ npm run dev
 Acesse [http://localhost:3000](http://localhost:3000). Para validar o projeto:
 
 ```bash
+npm test
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -26,11 +29,11 @@ npm run build
 3. Informe o endereço e selecione o pagamento na entrega.
 4. Ao confirmar, a sacola é sincronizada com o catálogo e o pedido é registrado na API.
 
-O cardápio consulta `GET /api/produtos` ao iniciar a aplicação. Nome, preço, imagem e disponibilidade vêm da API; produtos indisponíveis aparecem sinalizados e não podem ser adicionados. A disponibilidade é conferida novamente antes de confirmar o pedido. Login e cadastro usam `/api/auth/login` e `/api/auth/register`. A sacola fica no navegador até o checkout; endereços e pedidos são persistidos pelo backend. O token de sessão fica salvo no `localStorage` para manter a sessão entre visitas. A recuperação de senha ainda não está disponível na API.
+O cardápio consulta `GET /api/produtos` ao iniciar a aplicação. Nome, preço, imagem e disponibilidade vêm da API; produtos indisponíveis aparecem sinalizados e não podem ser adicionados. A disponibilidade é conferida novamente antes de confirmar o pedido. Login e cadastro usam `/api/auth/login` e `/api/auth/register`. A sacola fica no navegador até o checkout; endereços e pedidos são persistidos pelo backend. O token de sessão fica salvo no `sessionStorage` durante a sessão do navegador. A recuperação de senha ainda não está disponível na API.
 
 Os proxies Next.js encaminham chamadas para `https://projeto-integrador-jqoo.onrender.com`, repassando o cabeçalho de autorização nas rotas protegidas. O checkout envia `idEndereco` e `codigoCupom` para criar o pedido; o carrinho do servidor é atualizado antes dessa solicitação.
 
-> O token no `localStorage` é acessível ao JavaScript do navegador. Para produção, considere uma sessão em cookie `HttpOnly`, além das proteções correspondentes contra CSRF e XSS.
+> O token no `sessionStorage` é acessível ao JavaScript do navegador. Para produção, considere uma sessão em cookie `HttpOnly`, além das proteções correspondentes contra CSRF e XSS.
 
 As fotografias de produto e banner são carregadas do Unsplash; é necessária conexão à internet para exibi-las.
 

@@ -2,6 +2,8 @@
 
 API REST em Java 21 e Spring Boot 3.5.7 com PostgreSQL, Spring Security e JWT.
 
+Para a visão acadêmica da arquitetura e dos resultados de testes, consulte a [documentação técnica do projeto](../../docs/documentacao-tecnica.md) e o [laudo de qualidade do backend](../../docs/laudo-qualidade-backend.md).
+
 ## Execução local
 
 1. Copie `.env.example` para `.env` e substitua o valor de `JWT_SECRET` por uma chave Base64 aleatória que decodifique para pelo menos 32 bytes. No PowerShell:
@@ -79,6 +81,16 @@ O fluxo de pagamento é demonstrativo: a criação gera uma tentativa pendente e
 O registro público não aceita atribuição de perfil; não existe promoção de conta por requisição da API.
 
 ## Testes
+
+Para executar todos os testes do backend pela suíte `SrvApplicationTests`:
+
+```powershell
+.\mvnw.cmd -Dtest=SrvApplicationTests test
+```
+
+Esse comando seleciona os testes do pacote `br.com.cupcake.srv`, incluindo o teste de carregamento do contexto Spring.
+
+Para executar diretamente todas as classes de teste detectadas pelo Maven:
 
 ```powershell
 .\mvnw.cmd test

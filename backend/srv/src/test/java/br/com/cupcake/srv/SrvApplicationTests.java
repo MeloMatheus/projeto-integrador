@@ -1,13 +1,11 @@
 package br.com.cupcake.srv;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.junit.platform.suite.api.ExcludeClassNamePatterns;
+import org.junit.platform.suite.api.SelectPackages;
+import org.junit.platform.suite.api.Suite;
 
-@SpringBootTest
+@Suite
+@SelectPackages("br.com.cupcake.srv")
+@ExcludeClassNamePatterns(".*SrvApplicationTests")
 class SrvApplicationTests {
-
-	@Test
-	void contextLoads() {
-	}
-
 }
