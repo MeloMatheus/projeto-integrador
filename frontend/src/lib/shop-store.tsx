@@ -637,10 +637,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       if (!isRecord(payload) || typeof payload.nome !== "string" || typeof payload.telefone !== "string") {
         throw new Error("A API retornou dados inválidos para o perfil.");
       }
+      const profileName = payload.nome;
+      const profilePhone = payload.telefone;
       commit({
         ...data,
         users: data.users.map((user) =>
-          user.id === currentUser.id ? { ...user, name: payload.nome, phone: payload.telefone } : user,
+          user.id === currentUser.id ? { ...user, name: profileName, phone: profilePhone } : user,
         ),
       });
     },
